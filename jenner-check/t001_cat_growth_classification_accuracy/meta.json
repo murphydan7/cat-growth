@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_cat_growth_classification_accuracy",
+  "source_file": "Example 2 Cat Growth Program.sas",
+  "source_blob_sha": "6aa39a33f990423ea755b90f583887bf39efe275",
+  "source_commit": "10b434152ec3676f2c165d0cd6b0828284a8e6e5",
+  "notes": "Full program unchanged except the three PROC IMPORT steps (and the DIR path line) are replaced by DATA steps reading inline copies of the CSVs: RSSS1/RSSS2 in full, every 10th row of CATGROWTH_DATA.csv (100 rows)."
+}

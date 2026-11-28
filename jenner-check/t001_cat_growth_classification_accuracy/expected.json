@@ -1,0 +1,19 @@
+{
+  "_captured_at": "2026-11-28T11:18:29.127422Z",
+  "_captured_run_id": "r_6ad3518b5c3b4bafabe1eeb3ca238d34",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set WORK.GROWTH has 100 observations and 11 variables.",
+    "NOTE: The data set WORK.CLASS_PROB1 has 47 observations and 16 variables.",
+    "NOTE: The data set WORK.CLASS_ACC has 3 observations and 4 variables."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

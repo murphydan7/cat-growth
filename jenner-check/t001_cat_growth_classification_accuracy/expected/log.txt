@@ -1,0 +1,380 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          dm 'log;clear;out;clear;'; /*clears log and output window*/
+5
+6
+7          PROC DATASETS KILL;
+8          QUIT;
+NOTE: PROC DATASETS library=WORK
+
+NOTE: 
+                       Directory
+
+       Libref             WORK
+       Engine             PARQUET
+       Physical Name      /tmp/work/r_6ad3518b5c3b4bafabe1eeb3ca238d34/work/4d7637d1-8f50-4261-820a-ff8a51f25d36
+
+       (no members)
+
+9
+10         DATA WORK.GROWTH;
+11         	INFILE DATALINES DSD TRUNCOVER;
+12         	LENGTH Perf_First Perf_Last $8 Growth $16 Growth_category $1;
+13         	INPUT ID Raw_Score_First Theta_First ss_first Perf_First $ Raw_Score_Last Theta_Last ss_last Perf_Last $ Growth $ Growth_category $;
+14         DATALINES;
+115        ;
+116        RUN;
+NOTE: DATA WORK.GROWTH
+
+NOTE: Processing inline DATALINES (100 lines)
+
+NOTE: The data set WORK.GROWTH has 100 observations and 11 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+117
+118        TITLE 'Observed Growth Performance';
+119        PROC FREQ DATA=GROWTH;
+120        	TABLE PERF_FIRST*PERF_LAST GROWTH_CATEGORY;
+121        RUN;
+NOTE: PROC FREQ
+NOTE: PROC FREQ statement used.
+122
+123        *Output the joint distribution of the Test 1 and Test 2;
+124        PROC FREQ DATA=GROWTH NOPRINT;
+125        	TABLE SS_FIRST*SS_LAST/OUT=JOINTDIST;
+126        RUN;
+NOTE: PROC FREQ
+NOTE: Output dataset WORK.JOINTDIST has 97 observations and 4 variables.
+NOTE: PROC FREQ statement used.
+127
+128        DATA WORK.RSSS1;
+129        	INFILE DATALINES DSD TRUNCOVER;
+130        	LENGTH Perf_Level $8;
+131        	INPUT raw_score THETA csem scale_score ss_csem Perf_Level $ cut1 cut2 cut3;
+132        DATALINES;
+180        ;
+181        RUN;
+NOTE: DATA WORK.RSSS1
+
+NOTE: Processing inline DATALINES (47 lines)
+
+NOTE: The data set WORK.RSSS1 has 47 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+182
+183        *Compute expected probability of classification into each category
+184         given ability, cut scores, and measurement error on test 1;
+185        DATA CLASS_PROB1;
+186        	SET RSSS1;*Raw score to scale score table for first test including performance levels and cut scores;
+187        	ARRAY CUTS(3) CUT1-CUT3;*There are three cut scores on test 1;
+188        	ARRAY PLS(3) PL1-PL3;
+189        	DO I=1 TO 3;
+190        	PLS(I)=CDF('NORMAL',((cuts(i)-theta)/csem));*converts z-score calculated from cut score, theta estimate, and CSEM to probability from the normal cumulative distribution function;
+191        	END;
+192        	PL1_1=PL1;
+193        	PL2_1=PL2-PL1;
+194        	PL3_1=PL3-PL2;
+195        	PL4_1=1-PL3;
+196        	DROP I;
+197        RUN;
+NOTE: DATA WORK.CLASS_PROB1
+
+
+NOTE: There were 47 observations read from the data set WORK.RSSS1.
+NOTE: The data set WORK.CLASS_PROB1 has 47 observations and 16 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+198
+199        DATA WORK.RSSS2;
+200        	INFILE DATALINES DSD TRUNCOVER;
+201        	LENGTH Perf_Level_2 $8;
+202        	INPUT raw_score_2 THETA_2 csem_2 scale_score_2 ss_csem Perf_Level_2 $ cut1 cut2 cut3;
+203        DATALINES;
+251        ;
+252        RUN;
+NOTE: DATA WORK.RSSS2
+
+NOTE: Processing inline DATALINES (47 lines)
+
+NOTE: The data set WORK.RSSS2 has 47 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+253
+254        *Compute expected probability of classification into each category
+255         given ability, cut scores, and measurement error on test 2;
+256        DATA CLASS_PROB2;
+257        	SET RSSS2;*Raw score to scale score table for second test including performance levels and cut scores;
+258        	ARRAY CUTS(3) CUT1-CUT3;*There are three cut scores on test 2;
+259        	ARRAY PLS(3) PL1-PL3;
+260        	DO I=1 TO 3;
+261        	PLS(I)=CDF('NORMAL',((cuts(i)-theta_2)/csem_2));*converts z-score calculated from cut score, theta estimate, and CSEM to probability from the normal cumulative distribution function;
+262        	END;
+263        	PL1_2=PL1;
+264        	PL2_2=PL2-PL1;
+265        	PL3_2=PL3-PL2;
+266        	PL4_2=1-PL3;
+267        	DROP I;
+268        RUN;
+NOTE: DATA WORK.CLASS_PROB2
+
+
+NOTE: There were 47 observations read from the data set WORK.RSSS2.
+NOTE: The data set WORK.CLASS_PROB2 has 47 observations and 16 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+269
+270        *Full join the Test1 and Test2 datasets;
+271        PROC SQL;
+272        	CREATE TABLE T1_T2 AS
+273        	SELECT DISTINCT A.RAW_SCORE,
+274        			        A.SCALE_SCORE,
+275        					A.PERF_LEVEL,
+276        		            A.PL1_1,
+277        					A.PL2_1,
+278        					A.PL3_1,
+279        					A.PL4_1,
+280        					B.RAW_SCORE_2,
+281        					B.SCALE_SCORE_2,
+282        					B.PERF_LEVEL_2,
+283        		            B.PL1_2,
+284        					B.PL2_2,
+285        					B.PL3_2,
+286        					B.PL4_2
+287        	FROM CLASS_PROB1 A FULL JOIN CLASS_PROB2 B
+288        	ON RAW_SCORE_2;
+289        QUIT;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.T1_T2 created.
+NOTE: PROC SQL statement used.
+290
+291        *This step computes joint probabilities representing the likelihood of being assigned to
+292         each of sixteen performance level combinations over the two tests given the joint distribution
+293         of test scores over the two tests;
+294        DATA T1_T2;
+295        	SET T1_T2;
+296        	GROWTH=COMPRESS(LEFT(PERF_LEVEL||'|'||PERF_LEVEL_2));
+297        	SELECT (GROWTH);
+298        		WHEN('Level1|Level2','Level1|Level3','Level1|Level4',
+299        			 'Level2|Level3','Level2|Level4',
+300        			 'Level3|Level3','Level3|Level4',
+301        			 'Level4|Level4') GROWTH_CAT='Y';
+302        		OTHERWISE GROWTH_CAT='N';
+303        	END;
+304        	*This section computes joint probabilities given Level 1 on the first test;
+305        	ARRAY POSS(4) PL1_2 PL2_2 PL3_2 PL4_2;
+306        	ARRAY CONS(4) PL_11 PL_12 PL_13 PL_14;
+307        	DO I=1 TO 4;
+308        	  CONS(I)=PL1_1*POSS(I);
+309        	END;
+310        	*This section computes joint probabilities given Level 2 on the first test;
+311        	ARRAY CONS2(4) PL_21 PL_22 PL_23 PL_24;
+312        	DO I=1 TO 4;
+313        	  CONS2(I)=PL2_1*POSS(I);
+314        	END;
+315        	*This section computes joint probabilities given Level 3 on the first test;
+316        	ARRAY CONS3(4) PL_31 PL_32 PL_33 PL_34;
+317        	DO I=1 TO 4;
+318        	  CONS3(I)=PL3_1*POSS(I);
+319        	END;
+320        	*This section computes joint probabilities given Level 4 on the first test;
+321        	ARRAY CONS4(4) PL_41 PL_42 PL_43 PL_44;
+322        	DO i=1 TO 4;
+323        	  CONS4(I)=PL4_1*POSS(I);
+324        	END;
+325        	DROP RAW_SCORE RAW_SCORE_2 I;
+326        RUN;
+NOTE: DATA WORK.T1_T2
+
+
+NOTE: There were 100 observations read from the data set WORK.T1_T2.
+NOTE: The data set WORK.T1_T2 has 100 observations and 30 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+327
+328        * Merge in the population observed score joint distribution;
+329        PROC SQL;
+330        	CREATE TABLE T1_T2_POP AS
+331        	SELECT DISTINCT A.*,
+332        		   B.PERCENT/100 as POP
+333        	FROM T1_T2 A, JOINTDIST B
+334        	WHERE A.SCALE_SCORE=B.SS_FIRST and A.SCALE_SCORE_2=B.SS_LAST;
+335        QUIT;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.T1_T2_POP created.
+NOTE: PROC SQL statement used.
+336
+337        * This step weights the joint probabilities calculated previously by the population observed score joint distribution;
+338        DATA T1_T2_POP;
+339        	SET T1_T2_POP;
+340        	ARRAY PS(16) PL_11 PL_12 PL_13 PL_14 PL_21 PL_22 PL_23 PL_24
+341        				 PL_31 PL_32 PL_33 PL_34 PL_41 PL_42 PL_43 PL_44; *Joint probabilities calculated previously;
+342        	ARRAY POPS(16) POPPL_11 POPPL_12 POPPL_13 POPPL_14 POPPL_21 POPPL_22 POPPL_23 POPPL_24
+343        				   POPPL_31 POPPL_32 POPPL_33 POPPL_34 POPPL_41 POPPL_42 POPPL_43 POPPL_44; *Joint probabilities multiplied by the observed population frequencies;
+344        	DO I=1 TO 16;
+345        	  POPS(I)=PS(I)*POP; *This step multiplies each joint probability by the frequency seen in the observed populations;
+346        	END;
+347        run;
+NOTE: DATA WORK.T1_T2_POP
+
+
+NOTE: There were 7 observations read from the data set WORK.T1_T2_POP.
+NOTE: The data set WORK.T1_T2_POP has 7 observations and 48 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+348
+349        * This step outputs a dataset named AT_CUT2_AND_CUT3 that shows joint probabilities over the two tests
+350        for an examinee scoring at the category 2 cut score on the first test and the category 3 cut score on the second test;
+351        PROC SQL;
+352        	CREATE TABLE AT_CUT2_AND_CUT3 AS
+353        	SELECT SCALE_SCORE,
+354        	       PERF_LEVEL,
+355        		   PL1_1 LABEL='Probability Level 1 Test 1',
+356        		   PL2_1 LABEL='Probability Level 2 Test 1',
+357        		   PL3_1 LABEL='Probability Level 3 Test 1',
+358        		   PL4_1 LABEL='Probability Level 4 Test 1',
+359        		   SCALE_SCORE_2,
+360        	       PERF_LEVEL_2,
+361        		   PL1_2 LABEL='Probability Level 1 Test 2',
+362        		   PL2_2 LABEL='Probability Level 2 Test 2',
+363        		   PL3_2 LABEL='Probability Level 3 Test 2',
+364        		   PL4_2 LABEL='Probability Level 4 Test 2',
+365        		   PL_11 LABEL='Probability Level 1 and Level 1',
+366        		   PL_12 LABEL='Probability Level 1 and Level 2',
+367        		   PL_13 LABEL='Probability Level 1 and Level 3',
+368        		   PL_14 LABEL='Probability Level 1 and Level 4',
+369        		   PL_21 LABEL='Probability Level 2 and Level 1',
+370        		   PL_22 LABEL='Probability Level 2 and Level 2',
+371        		   PL_23 LABEL='Probability Level 2 and Level 3',
+372        		   PL_24 LABEL='Probability Level 2 and Level 4',
+373        		   PL_31 LABEL='Probability Level 3 and Level 1',
+374        		   PL_32 LABEL='Probability Level 3 and Level 2',
+375        		   PL_33 LABEL='Probability Level 3 and Level 3',
+376        		   PL_34 LABEL='Probability Level 3 and Level 4',
+377        		   PL_41 LABEL='Probability Level 4 and Level 1',
+378        		   PL_42 LABEL='Probability Level 4 and Level 2',
+379        		   PL_43 LABEL='Probability Level 4 and Level 3',
+380        		   PL_44 LABEL='Probability Level 4 and Level 4'
+381        	FROM T1_T2_POP
+382        	WHERE SCALE_SCORE=1124 AND SCALE_SCORE_2=1364;
+383        QUIT;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.AT_CUT2_AND_CUT3 created.
+NOTE: PROC SQL statement used.
+384
+385        *Summing the joint probabilities by growth categories gives each estimated true growth probability for each
+386         of the sixteen performance level combinations over the two tests;
+387        PROC SQL;
+388        	CREATE TABLE PROBS AS
+389        	SELECT GROWTH_CAT FORMAT $5.,
+390        		   SUM(POPPL_11) AS POPPL_11,
+391        		   SUM(POPPL_12) AS POPPL_12,
+392        		   SUM(POPPL_13) AS POPPL_13,
+393        		   SUM(POPPL_14) AS POPPL_14,
+394        		   SUM(POPPL_21) AS POPPL_21,
+395        		   SUM(POPPL_22) AS POPPL_22,
+396        		   SUM(POPPL_23) AS POPPL_23,
+397        		   SUM(POPPL_24) AS POPPL_24,
+398        		   SUM(POPPL_31) AS POPPL_31,
+399        		   SUM(POPPL_32) AS POPPL_32,
+400        		   SUM(POPPL_33) AS POPPL_33,
+401        		   SUM(POPPL_34) AS POPPL_34,
+402        		   SUM(POPPL_41) AS POPPL_41,
+403        		   SUM(POPPL_42) AS POPPL_42,
+404        		   SUM(POPPL_43) AS POPPL_43,
+405        		   SUM(POPPL_44) AS POPPL_44
+406        	FROM T1_T2_POP
+407        	GROUP BY GROWTH_CAT;
+408        QUIT;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.PROBS created.
+NOTE: PROC SQL statement used.
+409
+410        *Calculate expected categorical growth model classification accuracy by summing joint probabilities over the appropriate growth categories;
+411        DATA GPROBS_GROWTH;
+412        	LENGTH GROWTH_CAT $5.;
+413        	SET PROBS;
+414        	TRUE=100*ROUND(SUM(OF POPPL_11--POPPL_44),.001); *summing over all columns gives the true growth estimates for each growth category;
+415        	CAT_N=0;
+416        	CAT_Y=100*ROUND(SUM(POPPL_12,POPPL_13,POPPL_14,POPPL_23,POPPL_24,POPPL_33,POPPL_34,POPPL_44),.001);*summing over the observed growth columns gives the expected growth estimates for each category;
+417        	CAT_N=100*ROUND(SUM(POPPL_11,POPPL_21,POPPL_22,POPPL_31,POPPL_32,POPPL_41,POPPL_42,POPPL_43),.001);
+418        	IF GROWTH_CAT='Y' THEN CLACC=CAT_Y;
+419        	 ELSE CLACC=CAT_N;
+420        	KEEP GROWTH_CAT TRUE--CLACC;
+421        RUN;
+NOTE: DATA WORK.GPROBS_GROWTH
+
+
+NOTE: There were 2 observations read from the data set WORK.PROBS.
+NOTE: The data set WORK.GPROBS_GROWTH has 2 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+422
+423        *Calculate marginal expected classification accuracy rates by summing the expected categorical growth classification accuracy columns;
+424        PROC SQL;
+425        	CREATE TABLE EXACC AS
+426        	SELECT 'Total' AS GROWTH_CAT FORMAT $5. LABEL='True Growth',
+427        	SUM(CLACC) AS EXACC FORMAT 5.1 LABEL='Expected Classification Accuracy',
+428        	SUM(CAT_Y) AS CAT_Y label='Y',
+429        	SUM(CAT_N) AS CAT_N label='N',
+430        	(CALCULATED CAT_Y)+(CALCULATED CAT_N) AS TRUE
+431        	FROM GPROBS_GROWTH;
+432        QUIT;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.EXACC created.
+NOTE: PROC SQL statement used.
+433
+434        *Classification accuracy is selected into a macro variable named CA;
+435        PROC SQL NOPRINT;
+436           SELECT EXACC INTO :CA
+437           FROM EXACC;
+438        QUIT;
+NOTE: PROC SQL 
+
+NOTE: PROC SQL statement used.
+439
+440        *Set the categorical growth expected classification accuracy rate with the marginal expected classification accuracy rates;
+441        DATA CLASS_ACC;
+442        	SET GPROBS_GROWTH (KEEP=GROWTH_CAT TRUE CAT_N CAT_Y)
+443        	    EXACC (DROP=EXACC);
+444        RUN;
+NOTE: DATA WORK.CLASS_ACC
+
+
+NOTE: There were 2 observations read from the data set WORK.GPROBS_GROWTH.
+NOTE: There were 1 observations read from the data set WORK.EXACC.
+NOTE: The data set WORK.CLASS_ACC has 3 observations and 4 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+445
+446        TITLE1 F='Arial' H=11PT BOLD "Classification Accuracy = &CA.%";
+447        OPTIONS NODATE NONUMBER;
+448        PROC REPORT NOWD DATA=CLASS_ACC split='*' STYLE(HEADER)={JUST=CENTER}   ;
+449        COLUMNS GROWTH_CAT ('Expected Growth Category' CAT_N CAT_Y) True;
+450        	DEFINE GROWTH_CAT / FORMAT=$25. DISPLAY 'True Growth Category' STYLE={FONT_FACE=Arial  FONT_SIZE=9PT} ;
+451        	DEFINE CAT_N / FORMAT=12.1 DISPLAY 'N %' STYLE={FONT_FACE=Arial  FONT_SIZE=9PT} ;
+452        	DEFINE CAT_Y / FORMAT=12.1 DISPLAY 'Y %' STYLE={FONT_FACE=Arial  FONT_SIZE=9PT} ;
+453        	DEFINE TRUE / FORMAT=8.1 DISPLAY 'Total %' STYLE={FONT_FACE=Arial  FONT_SIZE=9PT} ;
+454        RUN ;
+NOTE: PROC REPORT data=WORK.CLASS_ACC
+
+
+NOTE: There were 3 observations read from the data set WORK.CLASS_ACC.
+NOTE: PROC REPORT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
